@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Coding Robot 3D: 20 Levels Ultimate</title>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-red: #690000;
+            --primary-yellow: #FACC15;
+            --primary-blue: #3498db;
+            --primary-green: #2ecc71;
+            --primary-purple: #9b59b6;
+            --bg-main: #f0f3f5;
+            --text-dark: #2c3e50;
+        }
+
+        body {
+            font-family: 'Kanit', sans-serif; background-color: var(--bg-main);
+            margin: 0; padding: 0; height: 100vh; overflow: hidden;
+            display: flex; justify-content: center; align-items: center;
+            user-select: none; -webkit-tap-highlight-color: transparent;
+        }
+
+        .app-layout {
+            display: flex; width: 100%; max-width: 1200px;
+            height: 95vh; gap: 30px; padding: 20px; box-sizing: border-box;
+        }
+
+        /* --- ฝั่งซ้าย: กระดานเกม --- */
+        .panel-left {
+            flex: 1; display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+            background: #ffffff; border-radius: 24px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.05); position: relative;
+        }
+
+        .level-indicator {
+            position: absolute; top: 20px; left: 20px;
+            background: var(--primary-red); color: white;
+            padding: 5px 15px; border-radius: 20px; font-weight: bold; z-index: 50;
+        }
+
+        .game-wrapper {
+            perspective: 1000px; width: 350px; height: 350px;
+            display: flex; justify-content: center; align-items: center;
+        }
+
+        .board {
+            display: grid; grid-template-columns: repeat(5, 70px); grid-template-rows: repeat(5, 70px);
+            transform: rotateX(50deg); transform-style: preserve-3d;
+            background: #fff; border: 4px solid var(--primary-red);
+            box-shadow: 0 30px 50px rgba(0,0,0,0.2); position: relative;
+        }
+
+        .cell {
+            width: 70px; height: 70px; border: 1px dashed #eee;
+            background-color: rgba(255, 255, 255, 0.9);
+        }
+        .cell:nth-child(even) { background-color: rgba(245, 245, 245, 0.9); }
+
+        .entity {
+            position: absolute; width: 70px; height: 70px;
+            display: flex; justify-content: center; align-items: flex-end;
+            transition: all 0.4s ease-in-out; transform-style: preserve-3d;
+            transform: translateZ(20px); z-index: 10;
+        }
+
+        .entity-inner {
+            font-size: 45px; line-height: 1;
+            transform-origin: bottom center; transform: rotateX(-50deg);
+            text-shadow: 0px 10px 5px rgba(0,0,0,0.2);
+        }
+
+        #robot { z-index: 20; }
+        #carry-item {
+            position: absolute; top: -45px; left: 50%; transform: translateX(-50%);
+            font-size: 30px; display: none; animation: float 1s infinite ease-in-out;
+            white-space: nowrap; text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+        @keyframes float { 0%, 100% { top: -45px; } 50% { top: -53px; } }
+        
+        .bat-badge {
+            background: #e74c3c; color: white; font-size: 14px; padding: 2px 6px;
+            border-radius: 10px; font-weight: bold; position: absolute; top: -10px; right: -15px;
+        }
+
+        /* --- ฝั่งขวา: ควบคุม --- */
+        .panel-right {
+            flex: 1.1; display: flex; flex-direction: column;
+            background: #fff; padding: 30px; border-radius: 24px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.05);
+        }
+
+        h1 { color: var(--primary-red); margin: 0; font-size: 26px; }
+        .status-bar {
+            display: flex; justify-content: space-between; align-items: center;
+            margin: 15px 0; padding: 10px 15px; background: #f8f9fa; border-radius: 10px;
+        }
+
+        .btn-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+        button {
+            font-family: 'Kanit', sans-serif; padding: 10px; border: none;
+            border-radius: 10px; font-weight: bold; cursor: pointer;
+            transition: 0.1s; box-shadow: 0 4px 0 rgba(0,0,0,0.1);
+        }
+        button:active { transform: translateY(4px); box-shadow: none; }
+
+        .btn-move { background: var(--primary-yellow); color: var(--text-dark); }
+        .btn-action { background: var(--primary-blue); color: white; }
+        .btn-run { background: var(--primary-green); color: white; grid-column: span 2; font-size: 18px; }
+        .btn-clear { background: #e74c3c; color: white; }
+        .btn-reset-all { background: #c0392b; color: white; grid-column: span 3; margin-top: 5px; }
+
+        .loop-panel {
+            background: #f1eafe; border: 2px dashed var(--primary-purple);
+            border-radius: 10px; padding: 10px; margin-bottom: 10px;
+            display: flex; align-items: center; justify-content: space-between; gap: 5px;
+        }
+        .loop-panel select, .loop-panel input {
+            font-family: 'Kanit', sans-serif; padding: 6px; border-radius: 6px; border: 1px solid #ccc;
+        }
+        .btn-loop { background: var(--primary-purple); color: white; padding: 8px 12px; margin: 0;}
+
+        /* --- กล่องแสดงคำสั่ง --- */
+        .queue-container {
+            flex-grow: 1; background: #fafafa; border: 2px dashed #ccc;
+            border-radius: 12px; padding: 10px; margin: 5px 0 10px 0;
+            display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; 
+            align-content: flex-start; overflow-y: auto; max-height: 180px;
+        }
+        .queue-container::-webkit-scrollbar { width: 8px; }
+        .queue-container::-webkit-scrollbar-track { background: transparent; }
+        .queue-container::-webkit-scrollbar-thumb { background: #dcdde1; border-radius: 10px; }
+
+        .cmd-badge {
+            background: var(--primary-red); color: white; padding: 6px 10px;
+            border-radius: 8px; font-size: 13px; font-weight: 500;
+            display: flex; justify-content: space-between; align-items: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .cmd-badge.loop-badge { background: var(--primary-purple); }
+        .cmd-badge.active { background: #e67e22; transform: scale(1.05); font-weight: bold; }
+        .cmd-left-part { display: flex; align-items: center; gap: 8px; }
+        .cmd-num { background: rgba(255,255,255,0.25); padding: 2px 6px; border-radius: 4px; font-size: 12px; font-weight: bold; }
+        .cmd-del { cursor: pointer; color: #ffcccc; font-size: 14px; padding: 2px 5px; transition: 0.2s; border-radius: 4px; }
+        .cmd-del:hover { background: rgba(0,0,0,0.2); color: white; }
+
+        #message-box {
+            text-align: center; font-weight: bold; font-size: 16px;
+            min-height: 45px; padding: 10px; border-radius: 10px;
+        }
+
+        .star { color: #ccc; font-size: 35px; text-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .star.on { color: var(--primary-yellow); text-shadow: 0 2px 10px rgba(250, 204, 21, 0.5); }
+        .robot-working { animation: pulse 0.4s ease-out; }
+        @keyframes pulse { 50% { transform: rotateX(-50deg) translateY(5px) scale(1.1); filter: brightness(1.2); } }
+
+        /* Mobile Responsive */
+        @media (max-width: 992px) {
+            body { height: auto; overflow-y: auto; padding: 10px; }
+            .app-layout { flex-direction: column; height: auto; gap: 15px; padding: 0; }
+            .panel-left, .panel-right { width: 100%; padding: 20px; box-sizing: border-box; }
+            .game-wrapper { margin: 20px 0 10px 0; transform: scale(0.9); }
+        }
+        @media (max-width: 480px) {
+            .game-wrapper { transform: scale(0.75); margin-top: 0px; margin-bottom: -30px; }
+            h1 { font-size: 22px; text-align: center; }
+            .btn-grid { gap: 5px; }
+            button { font-size: 13px; padding: 8px 5px; }
+            .btn-run { font-size: 16px; }
+            .queue-container { grid-template-columns: 1fr; max-height: 200px; }
+            .loop-panel { flex-wrap: wrap; justify-content: center; }
+            .star { font-size: 28px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-layout">
+        <div class="panel-left">
+            <div class="level-indicator" id="lvl-tag">Level 1</div>
+            <div id="message-box"></div>
+
+            <div class="game-wrapper">
+                <div class="board" id="board">
+                    <div class="entity" id="robot">
+                        <div class="entity-inner">
+                            <div id="carry-item">🔋<span class="bat-badge" id="carry-count">1</span></div>
+                            <span id="robot-face">⬆️🤖</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="star-rating" style="margin-top: 20px; text-align: center;">
+                <span class="star" id="s1">★</span>
+                <span class="star" id="s2">★</span>
+                <span class="star" id="s3">★</span>
+                <p id="efficiency-msg" style="font-size: 14px; color: #7f8c8d; margin-top: 5px; line-height: 1.4;"></p>
+            </div>
+        </div>
+
+        <div class="panel-right">
+            <h1>🤖 Ultimate Coding Robot</h1>
+            
+            <div class="status-bar">
+                <span>🎒 ในมือ: <strong id="held-item" style="color:#7f8c8d;">ว่างเปล่า</strong></span>
+                <span>ระดับ: <strong id="lvl-num">1/20</strong></span>
+            </div>
+
+            <div class="btn-grid">
+                <button class="btn-move" onclick="addCmd('TURN_LEFT', '↺ ซ้าย')">↺ ซ้าย</button>
+                <button class="btn-move" onclick="addCmd('FORWARD', '⬆️ เดินหน้า')">⬆️ เดินหน้า</button>
+                <button class="btn-move" onclick="addCmd('TURN_RIGHT', '↻ ขวา')">↻ ขวา</button>
+            </div>
+
+            <div class="btn-grid" style="grid-template-columns: 1fr 1fr;">
+                <button class="btn-action" onclick="addCmd('PICKUP', '🖐️ เก็บของ')">🖐️ เก็บของ</button>
+                <button class="btn-action" onclick="addCmd('DROP', '📦 วางของ')">📦 วางลงกล่อง</button>
+            </div>
+
+            <div class="loop-panel">
+                <span style="font-weight: bold; color: var(--primary-purple);">🔁 ทำซ้ำ</span>
+                <select id="loop-cmd">
+                    <option value="FORWARD" data-label="เดินหน้า">⬆️ เดินหน้า</option>
+                    <option value="TURN_LEFT" data-label="หมุนซ้าย">↺ หมุนซ้าย</option>
+                    <option value="TURN_RIGHT" data-label="หมุนขวา">↻ หมุนขวา</option>
+                </select>
+                <span> x </span>
+                <input type="number" id="loop-times" value="3" min="2" max="10" style="width: 45px; text-align: center;">
+                <button class="btn-loop" onclick="addLoopCmd()">➕ เพิ่ม</button>
+            </div>
+
+            <div style="font-weight: bold; font-size: 14px; margin-top: 5px;">📜 โปรแกรมของคุณ:</div>
+            
+            <div class="queue-container" id="queue-display"></div>
+
+            <div class="btn-grid">
+                <button class="btn-clear" onclick="clearProg()">🗑️ ล้างทั้งหมด</button>
+                <button class="btn-run" onclick="runProg()">▶️ เริ่มรันโปรแกรม</button>
+                <button class="btn-reset-all" onclick="resetAllProgress()">🔄 ล้างข้อมูล เริ่มด่าน 1 ใหม่ (สำหรับคนใหม่)</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const board = document.getElementById('board');
+        for(let i=0; i<25; i++) board.innerHTML += '<div class="cell"></div>';
+
+        // --- 20 Levels Data Structure ---
+        const levels = [
+            // 1-5: Basic & Loop Intro
+            { rob: [0,4,0], bats: [[0,2]], realBox: [[0,0]], fakeBox: [], rocks: [], best: 5 },
+            { rob: [0,4,1], bats: [[2,4]], realBox: [[2,0]], fakeBox: [], rocks: [], best: 6 },
+            { rob: [0,4,0], bats: [[2,2]], realBox: [[4,0]], fakeBox: [], rocks: [[1,2],[2,3]], best: 9 },
+            { rob: [0,4,0], bats: [[0,1]], realBox: [[0,0]], fakeBox: [], rocks: [], best: 4 },
+            { rob: [0,4,1], bats: [[4,4]], realBox: [[4,0]], fakeBox: [], rocks: [[2,2],[2,3]], best: 8 },
+            
+            // 6-10: Multiple Batteries
+            { rob: [0,4,0], bats: [[0,2], [0,0]], realBox: [[4,0]], fakeBox: [], rocks: [], best: 10 },
+            { rob: [2,4,0], bats: [[0,4], [4,4]], realBox: [[2,2]], fakeBox: [], rocks: [], best: 12 },
+            { rob: [0,4,0], bats: [[1,2], [3,2]], realBox: [[2,0]], fakeBox: [], rocks: [[2,2]], best: 13 },
+            { rob: [0,0,2], bats: [[0,4], [4,4]], realBox: [[4,0]], fakeBox: [], rocks: [[1,4],[3,4]], best: 15 },
+            { rob: [2,2,0], bats: [[2,1], [1,2], [3,2]], realBox: [[2,4]], fakeBox: [], rocks: [[0,2],[4,2]], best: 14 },
+            
+            // 11-15: Fake Boxes Introduction
+            { rob: [0,4,0], bats: [[0,2]], realBox: [[4,0]], fakeBox: [[0,0]], rocks: [], best: 8 },
+            { rob: [2,4,0], bats: [[2,2]], realBox: [[0,0]], fakeBox: [[4,0]], rocks: [[1,2],[3,2]], best: 9 },
+            { rob: [0,4,0], bats: [[0,0], [4,4]], realBox: [[4,0]], fakeBox: [[2,2]], rocks: [[2,0],[4,2]], best: 16 },
+            { rob: [0,0,1], bats: [[2,0], [2,4]], realBox: [[4,4]], fakeBox: [[0,4],[4,0]], rocks: [[1,2],[2,2],[3,2]], best: 17 },
+            { rob: [2,2,0], bats: [[0,0], [4,0]], realBox: [[2,4]], fakeBox: [[0,4],[4,4]], rocks: [[1,0],[3,0]], best: 15 },
+            
+            // 16-20: Advanced Challenges
+            { rob: [0,4,0], bats: [[0,2],[2,2],[4,2]], realBox: [[4,0]], fakeBox: [[0,0]], rocks: [[1,2],[3,2]], best: 19 },
+            { rob: [4,4,3], bats: [[2,4],[0,4]], realBox: [[0,0]], fakeBox: [[4,0]], rocks: [[1,3],[2,3],[3,3]], best: 16 },
+            { rob: [0,0,2], bats: [[0,4],[4,4],[4,0]], realBox: [[2,2]], fakeBox: [[2,4]], rocks: [[1,1],[3,1],[1,3],[3,3]], best: 21 },
+            { rob: [2,4,0], bats: [[0,2],[4,2]], realBox: [[2,0]], fakeBox: [[0,0],[4,0]], rocks: [[2,1],[2,2],[2,3]], best: 18 },
+            { rob: [0,4,0], bats: [[1,3],[2,2],[3,1]], realBox: [[4,0]], fakeBox: [[0,0],[4,4]], rocks: [[0,1],[1,4],[3,4]], best: 22 }
+        ];
+
+        let curLvl = 0;
+        let queue = [];
+        let isRunning = false;
+        
+        let rx, ry, rd;
+        let activeBats = [];
+        let batCount = 0; 
+        let totalBats = 0; 
+        let droppedCount = 0; 
+
+        let levelStars = Array(20).fill(0); 
+
+        // --- ระบบ Save/Load ---
+        function saveProgress() { 
+            localStorage.setItem('codingRobot20_level', curLvl); 
+            localStorage.setItem('codingRobot20_stars', JSON.stringify(levelStars));
+        }
+        
+        function loadProgress() { 
+            curLvl = parseInt(localStorage.getItem('codingRobot20_level')) || 0; 
+            let savedStars = localStorage.getItem('codingRobot20_stars');
+            if(savedStars) {
+                let parsed = JSON.parse(savedStars);
+                levelStars = parsed.length === 20 ? parsed : Array(20).fill(0);
+            }
+        }
+        
+        function resetAllProgress() {
+            if(confirm('⚠️ ล้างข้อมูลการเล่นทั้งหมดเพื่อเริ่มด่านที่ 1 ใหม่ใช่หรือไม่?')) {
+                localStorage.removeItem('codingRobot20_level');
+                localStorage.removeItem('codingRobot20_stars');
+                curLvl = 0; levelStars = Array(20).fill(0); queue = []; updateUI(); initLevel();
+            }
+        }
+
+        function initLevel() {
+            const l = levels[curLvl];
+            rx = l.rob[0]; ry = l.rob[1]; rd = l.rob[2];
+            batCount = 0; droppedCount = 0;
+            totalBats = l.bats.length;
+            
+            activeBats = l.bats.map(b => [...b]);
+            
+            document.querySelectorAll('.item-entity').forEach(e => e.remove());
+            
+            l.rocks.forEach(pos => {
+                let r = document.createElement('div');
+                r.className = 'entity item-entity'; r.style.left = (pos[0]*70)+'px'; r.style.top = (pos[1]*70)+'px';
+                r.innerHTML = '<div class="entity-inner">🪨</div>';
+                board.appendChild(r);
+            });
+
+            l.realBox.forEach((pos, idx) => {
+                let bx = document.createElement('div');
+                bx.className = 'entity item-entity real-box'; 
+                bx.id = `box-r-${pos[0]}-${pos[1]}`;
+                bx.style.left = (pos[0]*70)+'px'; bx.style.top = (pos[1]*70)+'px';
+                bx.innerHTML = '<div class="entity-inner">📥</div>';
+                board.appendChild(bx);
+            });
+
+            l.fakeBox.forEach((pos, idx) => {
+                let fbx = document.createElement('div');
+                fbx.className = 'entity item-entity fake-box'; 
+                fbx.id = `box-f-${pos[0]}-${pos[1]}`;
+                fbx.style.left = (pos[0]*70)+'px'; fbx.style.top = (pos[1]*70)+'px';
+                fbx.innerHTML = '<div class="entity-inner">📥</div>'; 
+                board.appendChild(fbx);
+            });
+
+            activeBats.forEach((pos, idx) => {
+                let bat = document.createElement('div');
+                bat.className = 'entity item-entity bat-item'; 
+                bat.id = `bat-${idx}`;
+                bat.style.left = (pos[0]*70)+'px'; bat.style.top = (pos[1]*70)+'px';
+                bat.innerHTML = '<div class="entity-inner">🔋</div>';
+                board.appendChild(bat);
+            });
+            
+            document.getElementById('lvl-tag').innerText = `Level ${curLvl+1}`;
+            document.getElementById('lvl-num').innerText = `${curLvl+1}/20`;
+            
+            // อัปเดตข้อความบอกกติกาใหม่
+            document.getElementById('efficiency-msg').innerHTML = `<span style="color:var(--primary-red); font-weight:bold;">⚠️ ต้องได้ 2 ดาวขึ้นไปถึงจะผ่านด่านได้</span><br>🎯 3 ดาว: &le;${l.best} | 2 ดาว: &le;${l.best+4} | 1 ดาว: &le;${l.best+8} คำสั่ง`;
+            
+            resetVisuals();
+        }
+
+        function addCmd(cmd, label) {
+            if(isRunning) return;
+            queue.push({ type: 'NORMAL', cmd: cmd, label: label });
+            updateUI();
+        }
+
+        function addLoopCmd() {
+            if(isRunning) return;
+            const selectEl = document.getElementById('loop-cmd');
+            const targetCmd = selectEl.value;
+            const targetLabel = selectEl.options[selectEl.selectedIndex].getAttribute('data-label');
+            const times = parseInt(document.getElementById('loop-times').value);
+            
+            if(times < 2 || times > 10) { alert('ทำซ้ำต้องอยู่ระหว่าง 2 - 10 รอบนะ!'); return; }
+
+            queue.push({ 
+                type: 'LOOP', targetCmd: targetCmd, times: times, 
+                label: `🔁 ${targetLabel} x${times}` 
+            });
+            updateUI();
+        }
+
+        function removeCmd(index) {
+            if(isRunning) return;
+            queue.splice(index, 1); 
+            updateUI();
+        }
+
+        function updateUI() {
+            const q = document.getElementById('queue-display');
+            q.innerHTML = queue.map((c, i) => {
+                let extraClass = c.type === 'LOOP' ? 'loop-badge' : '';
+                return `
+                <div class="cmd-badge ${extraClass}" id="c-${i}">
+                    <div class="cmd-left-part">
+                        <span class="cmd-num">${i + 1}</span>
+                        <span>${c.label}</span>
+                    </div>
+                    <span class="cmd-del" onclick="removeCmd(${i})" title="ลบคำสั่งนี้">✖</span>
+                </div>`;
+            }).join('');
+            q.scrollTop = q.scrollHeight;
+        }
+
+        function clearProg() { if(!isRunning) { queue = []; updateUI(); resetVisuals(); } }
+
+        function resetVisuals() {
+            const l = levels[curLvl];
+            rx = l.rob[0]; ry = l.rob[1]; rd = l.rob[2];
+            batCount = 0; droppedCount = 0;
+            activeBats = l.bats.map(b => [...b]); 
+            
+            updateRobot();
+            
+            document.querySelectorAll('.bat-item').forEach(e => e.style.display = 'flex');
+            document.querySelectorAll('.real-box .entity-inner, .fake-box .entity-inner').forEach(e => e.innerText = '📥');
+            
+            document.getElementById('carry-item').style.display = 'none';
+            document.getElementById('held-item').innerText = 'ว่างเปล่า';
+            document.getElementById('held-item').style.color = '#7f8c8d';
+            document.getElementById('message-box').innerText = '';
+            document.querySelectorAll('.star').forEach(s => s.classList.remove('on'));
+        }
+
+        function sleep(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+
+        async function runProg() {
+            if(isRunning || queue.length === 0) return;
+            isRunning = true; resetVisuals();
+            msg('⏳ กำลังประมวลผล...', '#f39c12');
+
+            for (let i = 0; i < queue.length; i++) {
+                if(!isRunning) break;
+                
+                document.querySelectorAll('.cmd-badge').forEach(b => b.classList.remove('active'));
+                const badge = document.getElementById(`c-${i}`);
+                if(badge) {
+                    badge.classList.add('active');
+                    document.getElementById('queue-display').scrollTop = badge.offsetTop - 15;
+                }
+
+                const c = queue[i];
+                const robotInner = document.querySelector('#robot .entity-inner');
+
+                if (c.type === 'LOOP') {
+                    for(let j = 0; j < c.times; j++) {
+                        if(!isRunning) break;
+                        let success = execute(c.targetCmd);
+                        robotInner.classList.add('robot-working');
+                        setTimeout(() => robotInner.classList.remove('robot-working'), 400);
+                        if(!success) { isRunning = false; return; }
+                        await sleep(600);
+                    }
+                } else {
+                    let success = execute(c.cmd);
+                    robotInner.classList.add('robot-working');
+                    setTimeout(() => robotInner.classList.remove('robot-working'), 400);
+                    if(!success) { isRunning = false; return; }
+                    await sleep(600);
+                }
+            }
+            isRunning = false;
+            checkWin();
+        }
+
+        function execute(cmd) {
+            const l = levels[curLvl];
+            if(cmd === 'FORWARD') return moveForward();
+            if(cmd === 'TURN_LEFT') { rd = (rd+3)%4; updateRobot(); return true; }
+            if(cmd === 'TURN_RIGHT') { rd = (rd+1)%4; updateRobot(); return true; }
+            if(cmd === 'PICKUP') {
+                let batIdx = activeBats.findIndex(b => b[0]===rx && b[1]===ry);
+                if(batIdx !== -1) {
+                    activeBats.splice(batIdx, 1); 
+                    batCount++;
+                    
+                    let items = document.querySelectorAll('.bat-item');
+                    for(let item of items) {
+                        if(item.style.left === (rx*70)+'px' && item.style.top === (ry*70)+'px' && item.style.display !== 'none') {
+                            item.style.display = 'none'; break;
+                        }
+                    }
+
+                    document.getElementById('carry-item').style.display = 'block';
+                    document.getElementById('carry-count').innerText = batCount;
+                    document.getElementById('held-item').innerText = `🔋 แบตเตอรี่ x${batCount}`;
+                    document.getElementById('held-item').style.color = '#2ecc71';
+                    return true;
+                }
+                msg('❌ ตรงนี้ไม่มีของให้เก็บ!', '#e74c3c'); return false;
+            }
+            if(cmd === 'DROP') {
+                if(batCount <= 0) { msg('❌ ไม่มีของในมือให้วาง!', '#e74c3c'); return false; }
+
+                let isFake = l.fakeBox.some(b => b[0]===rx && b[1]===ry);
+                if(isFake) {
+                    msg('💥 บึ้ม! นี่มันกล่องหลอก ถ่านพังหมดเลย!', '#e74c3c');
+                    return false;
+                }
+
+                let isReal = l.realBox.some(b => b[0]===rx && b[1]===ry);
+                if(isReal) {
+                    batCount--;
+                    droppedCount++;
+                    
+                    let realBoxEl = document.getElementById(`box-r-${rx}-${ry}`);
+                    if(realBoxEl) realBoxEl.querySelector('.entity-inner').innerText = '📦';
+
+                    if(batCount > 0) {
+                        document.getElementById('carry-count').innerText = batCount;
+                        document.getElementById('held-item').innerText = `🔋 แบตเตอรี่ x${batCount}`;
+                    } else {
+                        document.getElementById('carry-item').style.display = 'none';
+                        document.getElementById('held-item').innerText = 'ว่างเปล่า';
+                        document.getElementById('held-item').style.color = '#7f8c8d';
+                    }
+                    
+                    msg(`✅ วางถ่านลงกล่องแล้ว! (${droppedCount}/${totalBats})`, '#2ecc71');
+                    return true;
+                }
+                msg('❌ วางของตรงนี้ไม่ได้ ไม่มีกล่อง!', '#e74c3c'); return false;
+            }
+        }
+
+        function moveForward() {
+            let nx = rx, ny = ry;
+            if(rd===0) ny--; else if(rd===1) nx++; else if(rd===2) ny++; else nx--;
+            
+            if(nx<0 || nx>4 || ny<0 || ny>4) { msg('💥 ชนกำแพง พังซะแล้ว!', '#e74c3c'); return false; }
+            if(levels[curLvl].rocks.some(p => p[0]===nx && p[1]===ny)) { msg('💥 หุ่นยนต์เดินชนโขดหิน!', '#e74c3c'); return false; }
+            
+            rx = nx; ry = ny; updateRobot(); return true;
+        }
+
+        function updateRobot() {
+            const f = ['⬆️🤖','➡️🤖','⬇️🤖','⬅️🤖'];
+            document.getElementById('robot').style.left = (rx*70)+'px';
+            document.getElementById('robot').style.top = (ry*70)+'px';
+            document.getElementById('robot-face').innerText = f[rd];
+        }
+
+        function msg(t, c) { const m = document.getElementById('message-box'); m.innerText = t; m.style.color = c; }
+
+        function checkWin() {
+            const l = levels[curLvl];
+            if(batCount === 0 && activeBats.length === 0 && droppedCount === totalBats) {
+                const count = queue.length;
+                let stars = 0;
+                
+                if(count <= l.best) stars = 3;
+                else if(count <= l.best + 4) stars = 2;
+                else if(count <= l.best + 8) stars = 1;
+                else stars = 0;
+                
+                for(let i=1; i<=stars; i++) document.getElementById(`s${i}`).classList.add('on');
+                
+                // --- กติกาใหม่: 0 หรือ 1 ดาว ถือว่าไม่ผ่าน ---
+                if (stars < 2) {
+                    msg(`😅 สำเร็จแต่ได้แค่ ${stars} ดาว (ใช้ ${count} คำสั่ง) ต้องลบคำสั่งให้สั้นกว่านี้!`, '#e67e22');
+                    return; // ยกเลิกการไปด่านต่อไป
+                }
+
+                levelStars[curLvl] = Math.max(levelStars[curLvl], stars);
+                saveProgress();
+
+                msg(`⭐ ยอดเยี่ยม! ใช้ชุดคำสั่งไป ${count} บล็อก ได้ ${stars} ดาว`, '#2ecc71');
+                
+                if(curLvl < levels.length - 1) {
+                    setTimeout(() => { 
+                        if(confirm('ผ่านด่านแล้ว! พร้อมไปลุยด่านต่อไปหรือยัง?')) {
+                            curLvl++; saveProgress(); queue = []; updateUI(); initLevel(); 
+                        }
+                    }, 1500);
+                } else {
+                    setTimeout(() => { 
+                        const allThreeStars = levelStars.every(s => s === 3);
+                        if (allThreeStars) {
+                            alert('🏆 เทพ! คุณเคลียร์ครบ 20 ด่านด้วยคะแนน 3 ดาวเต็ม คุณคือสุดยอดโปรแกรมเมอร์!');
+                        } else {
+                            alert('🎉 เก่งมาก! คุณผ่านครบ 20 ด่านแล้ว พัฒนาฝีมือต่อไปนะ!');
+                        }
+                    }, 1500);
+                }
+            } else {
+                if(activeBats.length > 0) msg('🤔 ยังเก็บแบตเตอรี่ไม่ครบนะ', '#e67e22');
+                else if(batCount > 0) msg('🤔 เก็บครบแล้ว แต่อย่าลืมเอาไปลงกล่องให้หมดสิ', '#e67e22');
+                else msg('🤔 คำสั่งหมดแล้ว ภารกิจยังไม่เสร็จสิ้น', '#e67e22');
+            }
+        }
+
+        loadProgress();
+        initLevel();
+
+    </script>
+</body>
+</html>
